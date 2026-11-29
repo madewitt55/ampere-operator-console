@@ -1,0 +1,118 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Database connection is configured in prisma.config.ts
+
+generator client {
+  provider            = "prisma-client"
+  output              = "./generated/prisma"
+  moduleFormat        = "cjs"
+  runtime             = "nodejs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+    id String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+    email String @unique @db.VarChar(320)
+    password String @db.VarChar(60)
+    firstName String @db.VarChar(30) @map("first_name")
+    lastName String @db.VarChar(30) @map("last_name")
+    role Role @default(user)
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+
+    sessions Session[]
+    procedures Procedure[]
+    @@map("users")
+}
+
+enum Role {
+    user
+    admin
+}
+
+model Session {
+    id String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+    user String @db.Uuid @map("user")
+    isValid Boolean @default(true) @map("is_valid")
+    userClient String? @map("user_client")
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+
+    userRef User @relation(fields: [user], references: [id])
+    @@index([user])
+    @@map("sessions")
+}
+
+model Procedure {
+    id String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+    name String @db.VarChar(100)
+    description String? @db.Text
+    version Int @default(1)
+    createdBy String @db.Uuid @map("created_by")
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+
+    createdByRef User @relation(fields: [createdBy], references: [id])
+    sections ProcedureSection[]
+    @@unique([name, version])
+    @@index([createdBy])
+    @@map("procedures")
+}
+
+model ProcedureSection {
+    id String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+    procedure String @db.Uuid @map("procedure")
+    title String @db.VarChar(100)
+    description String? @db.Text
+    position Int
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+
+    procedureRef Procedure @relation(fields: [procedure], references: [id], onDelete: Cascade)
+    tasks ProcedureTask[]
+    inputs ProcedureInput[]
+    @@index([procedure, position])
+    @@map("procedure_sections")
+}
+
+// Tasks and inputs share one position ordering within a section
+model ProcedureTask {
+    id String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+    section String @db.Uuid @map("section")
+    label String @db.VarChar(200)
+    description String? @db.Text
+    position Int
+    isRequired Boolean @default(true) @map("is_required")
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+
+    sectionRef ProcedureSection @relation(fields: [section], references: [id], onDelete: Cascade)
+    @@index([section, position])
+    @@map("procedure_tasks")
+}
+
+model ProcedureInput {
+    id String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+    section String @db.Uuid @map("section")
+    label String @db.VarChar(200)
+    description String? @db.Text
+    position Int
+    isRequired Boolean @default(true) @map("is_required")
+    type InputType @default(text)
+    unit String? @db.VarChar(20) // e.g. A, V, kWh
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+
+    sectionRef ProcedureSection @relation(fields: [section], references: [id], onDelete: Cascade)
+    @@index([section, position])
+    @@map("procedure_inputs")
+}
+
+enum InputType {
+    text
+}
